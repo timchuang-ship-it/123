@@ -86,7 +86,7 @@ jobs:
           react-version: << parameters.react-version >>
       - run:
           name: Tests fake browser
-          command: pnpm test:coverage:ci
+          command: pnpm test:node --no-isolate --no-file-parallelism --coverage
       - run:
           name: internal-scripts
           command: |
@@ -104,6 +104,8 @@ jobs:
             fi
       - code-infra/upload-coverage:
           key: '<< parameters.react-version >>-jsdom'
+      - store_test_results:
+          path: test-results
 
   test_lint:
     <<: *default-job
@@ -195,14 +197,29 @@ jobs:
       - install-deps:
           react-version: << parameters.react-version >>
       - run:
-          name: Tests real browsers
-          command: pnpm test:karma
+          name: Tests chromium
+          command: pnpm test:browser --no-isolate --no-file-parallelism --coverage
+      - run:
+          # other browsers without coverage
+          name: Tests other browsers
+          environment:
+            VITEST_BROWSERS: 'webkit,firefox'
+          command: pnpm test:browser --no-isolate --no-file-parallelism
+      - run:
+          name: Check coverage generated
+          command: |
+            if ! [[ -s coverage/lcov.info ]]
+            then
+              exit 1
+            fi
       - code-infra/upload-coverage:
           key: '<< parameters.react-version >>-browser'
       - store_artifacts:
           # hardcoded in karma-webpack
           path: /tmp/_karma_webpack_
           destination: artifact-file
+      - store_test_results:
+          path: test-results
   test_e2e:
     <<: *default-job
     executor:
